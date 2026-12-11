@@ -63,6 +63,8 @@ import { isEqual } from "lodash";
 
 customElements.define('tiptap-hex-color-picker', HexBase);
 
+const toJSONValue = (value) => (value === undefined || value === null) ? null : JSON.parse(JSON.stringify(value));
+
 let coreExtensions = {
     blockquote: [Blockquote],
     bold: [Bold],
@@ -383,11 +385,24 @@ export default function tiptap({
             }
 
             this.$watch('state', (newState, oldState) => {
-                if (typeof newState !== "undefined") {
-                    if (!isEqual(oldState, Alpine.raw(newState))) {
-                        this.updateEditorContent(newState)
-                    }
+                if (typeof newState === "undefined") {
+                    return;
                 }
+
+                // Alpine passes oldState as a JSON clone, which drops `undefined` attributes
+                // (e.g. link `target`), so both sides are compared as JSON to avoid a reset loop.
+                const incoming = toJSONValue(Alpine.raw(newState));
+
+                if (isEqual(toJSONValue(oldState), incoming)) {
+                    return;
+                }
+
+                // The editor wrote this state itself; resetting it would clear the redo stack.
+                if (editor && isEqual(toJSONValue(editor.isEmpty ? null : editor.getJSON()), incoming)) {
+                    return;
+                }
+
+                this.updateEditorContent(newState)
             });
         },
         initEditor(content) {

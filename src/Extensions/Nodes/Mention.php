@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FilamentTiptapEditor\Extensions\Nodes;
 
 use Tiptap\Core\Node;
+use Tiptap\Marks\Link;
 
 class Mention extends Node
 {
@@ -29,7 +30,7 @@ class Mention extends Node
             return [
                 'a',
                 [
-                    'href' => $node->attrs->href,
+                    'href' => static::sanitizeHref($node->attrs->href),
                     'target' => $node->attrs->target,
                     ...$dataAttributes,
                 ],
@@ -44,5 +45,18 @@ class Mention extends Node
             ],
             0,
         ];
+    }
+
+    /**
+     * Uses the same scheme allowlist as the Link mark, so a `javascript:` or `data:`
+     * href is dropped instead of rendered as a clickable link.
+     */
+    protected static function sanitizeHref(mixed $href): ?string
+    {
+        if (! is_string($href) || $href === '') {
+            return null;
+        }
+
+        return (new Link)->isAllowedUri($href) ? $href : null;
     }
 }
